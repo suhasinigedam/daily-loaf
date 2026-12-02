@@ -1,5 +1,6 @@
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,3 +18,9 @@ class Settings(BaseSettings):
     business_name: str
     business_address: str
     log_level: str = "INFO"
+
+    @model_validator(mode="after")
+    def _dev_auth_only_locally(self) -> "Settings":
+        if self.auth_mode == "dev" and self.environment != "local":
+            raise ValueError("AUTH_MODE=dev is only allowed when ENVIRONMENT=local")
+        return self

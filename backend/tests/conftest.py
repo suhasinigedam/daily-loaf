@@ -16,7 +16,9 @@ from app.main import create_app
 @pytest.fixture
 def test_settings() -> Settings:
     return Settings(
+        _env_file=None,
         environment="local",
+        auth_mode="cognito",
         database_url="postgresql+psycopg://unused",
         cors_origins=["http://localhost:4200"],
         cognito_issuer="https://cognito-idp.eu-central-1.amazonaws.com/test-pool",

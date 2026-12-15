@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -7,16 +7,21 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from app.config import Settings
+from app.db import get_session
 from app.main import create_app
+from app.models import User
+from app.security import hash_password
 
 
 @pytest.fixture
 def test_settings() -> Settings:
     return Settings(
+        _env_file=None,
         environment="local",
+        auth_mode="cognito",
         database_url="postgresql+psycopg://unused",
         cors_origins=["http://localhost:4200"],
         cognito_issuer="https://cognito-idp.eu-central-1.amazonaws.com/test-pool",
@@ -24,6 +29,7 @@ def test_settings() -> Settings:
         bills_bucket="test-bills",
         business_name="Test Bakery",
         business_address="Teststraße 1, 60311 Frankfurt",
+        jwt_secret="test-secret-that-is-at-least-32-characters-long",  # gitleaks:allow
     )
 
 
@@ -69,3 +75,24 @@ def session(engine: Engine) -> Iterator[Session]:
         finally:
             db.close()
             transaction.rollback()
+
+
+@pytest.fixture
+def make_user(session: Session) -> Callable[..., User]:
+    """Create a user in the test database: make_user("a@b.de", "password")."""
+
+    def _make(email: str, password: str, is_active: bool = True) -> User:
+        user = User(email=email, password_hash=hash_password(password), is_active=is_active)
+        session.add(user)
+        session.flush()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def db_client(test_settings: Settings, session: Session) -> TestClient:
+    """A test client whose API uses the test database session."""
+    app = create_app(test_settings)
+    app.dependency_overrides[get_session] = lambda: session
+    return TestClient(app)

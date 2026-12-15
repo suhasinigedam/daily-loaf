@@ -1,0 +1,34 @@
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../auth/auth.service';
+import { Router } from '@angular/router';
+
+@Component({
+    selector: 'app-welcome',
+    template: `
+    <div class="flex min-h-screen items-center justify-center p-4">
+      <div class="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow">
+        <h1 class="text-2xl font-bold text-amber-900">Hello, {{ auth.user()?.username }}!</h1>
+        <p class="mt-2 text-gray-600">You are signed in.</p>
+        <button (click)="logout()" class="mt-4 min-h-11 rounded-md bg-amber-700 px-4 text-white">
+          Sign out
+        </button>
+      </div>
+    </div>
+  `,
+})
+
+export class Welcome{
+    readonly auth = inject(AuthService);
+    private readonly router = inject(Router);
+
+    constructor(){
+        if(!this.auth.user()){
+            this.auth.loadMe().subscribe({error: () => this.router.navigate(['/login'])});
+        }
+    }
+
+    logout(): void{
+     this.auth.logout();
+     this.router.navigate(['/login']);     
+    }
+}

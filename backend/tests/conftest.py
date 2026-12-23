@@ -96,3 +96,15 @@ def db_client(test_settings: Settings, session: Session) -> TestClient:
     app = create_app(test_settings)
     app.dependency_overrides[get_session] = lambda: session
     return TestClient(app)
+
+
+@pytest.fixture
+def auth_headers(db_client, make_user):
+    """Create an admin, log in through the API, return the Bearer header."""
+    make_user("admin@example.com", "test-password-123")
+    r = db_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@example.com", "password": "test-password-123"},
+    )
+    assert r.status_code == 200
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}

@@ -1,0 +1,71 @@
+<div class="mx-auto max-w-4xl p-4 md:p-8">
+  <div class="flex items-center justify-between gap-4">
+    <h1 class="text-2xl font-bold text-amber-900">Customers</h1>
+    <a
+      routerLink="/customers/new"
+      class="flex min-h-11 items-center rounded-md bg-amber-700 px-4 font-medium text-white hover:bg-amber-800"
+    >
+      + New
+    </a>
+  </div>
+
+  <label for="search" class="sr-only">Search customers</label>
+  <input
+    id="search"
+    type="search"
+    [formControl]="search"
+    placeholder="Search by name or phone"
+    class="mt-4 w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200"
+  />
+
+  <ul class="mt-4 grid gap-3 md:grid-cols-2">
+    @for (customer of customers(); track customer.id) {
+      <li class="rounded-xl bg-white p-4 shadow">
+        <div class="flex items-start justify-between gap-2">
+          <p class="font-semibold text-gray-900">{{ customer.name }}</p>
+           <button (click)="deactivateCustomer(customer)" 
+                  type="button" 
+                  [attr.aria-label]="'Deactivate ' + customer.name"
+                  class="h-11 w-11 flex items-center justify-center rounded-full text-red-600 hover:bg-red-50">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            class="h-5 w-5"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M5.6 5.6 L18.4 18.4" />
+          </svg>
+        </button>
+          @if (!customer.is_active) {
+            <span class="rounded bg-gray-200 px-2 text-xs text-gray-700">Inactive</span>
+          }
+        </div>
+        @if (customer.phone) {
+          <a [href]="'tel:' + customer.phone" class="text-sm text-amber-800 underline">{{
+            customer.phone
+          }}</a>
+        }
+        @if (customer.address) {
+          <p class="text-sm text-gray-600">{{ customer.address }}</p>
+        }
+      </li>
+    } @empty {
+      <li class="text-gray-500">No customers found.</li>
+    }
+  </ul>
+
+  @if (pendingCustomer(); as customer) {
+  <app-confirm-dialog
+    title="Deactivate customer?"
+    [message]="customer.name + ' will no longer appear for new orders.'"
+    confirmLabel="Deactivate"
+    (confirmed)="confirmDeactivate(customer)"
+    (cancelled)="cancelDeactivate()"
+  />
+}
+</div>

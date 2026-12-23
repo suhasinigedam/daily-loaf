@@ -1,0 +1,41 @@
+<div class="mx-auto max-w-lg p-4 md:p-8">
+  <a routerLink="/customers" class="text-sm text-amber-800 underline">← Back to customers</a>
+  <h1 class="mt-2 text-2xl font-bold text-amber-900">New customer</h1>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate class="mt-4 space-y-4 rounded-xl bg-white p-6 shadow">
+    <div>
+      <label for="name" class="block text-sm font-medium text-gray-700">Name *</label>
+      <input id="name" formControlName="name" autocomplete="off"
+        class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200" />
+      @if (showError('name')) {
+        <p class="mt-1 text-sm text-red-600" role="alert">Name is required</p>
+      }
+    </div>
+
+    <div>
+      <label for="phone" class="block text-sm font-medium text-gray-700">Phone</label>
+      <input id="phone" type="tel" formControlName="phone" inputmode="tel"
+        class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200" />
+      @if (showError('phone')) {
+        <p class="mt-1 text-sm text-red-600" role="alert">Phone is too long</p>
+      }
+    </div>
+
+    <div>
+      <label for="address" class="block text-sm font-medium text-gray-700">Address</label>
+      <textarea id="address" formControlName="address" rows="2"
+        class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200"></textarea>
+    </div>
+
+    <div>
+      <label for="notes" class="block text-sm font-medium text-gray-700">Notes</label>
+      <textarea id="notes" formControlName="notes" rows="2"
+        class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-base focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-200"></textarea>
+    </div>
+
+    <button type="submit" [disabled]="saving()"
+      class="min-h-11 w-full rounded-md bg-amber-700 px-4 py-2 font-medium text-white hover:bg-amber-800 disabled:opacity-50">
+      {{ saving() ? 'Saving…' : 'Save customer' }}
+    </button>
+  </form>
+</div>

@@ -10,4 +10,13 @@ export const routes: Routes = [
     loadComponent: () => import('./welcome/welcome').then((m) => m.Welcome),
   },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
+   {
+    path: 'customers',
+    loadComponent: () => import('./customers/customers').then((m) => m.Customers),
+  },
+  {
+    path: 'customers/new',
+    loadComponent: () => import('./customers/customer-form').then((m) => m.CustomerForm),
+  },
+ 
 ];

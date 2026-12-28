@@ -5,6 +5,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from moto import mock_aws
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 from testcontainers.community.elasticsearch import ElasticSearchContainer
@@ -15,6 +16,7 @@ from app.db import get_session
 from app.main import create_app
 from app.models import User
 from app.security import hash_password
+from app.storage import S3BillStore, s3_client
 
 
 @pytest.fixture
@@ -92,9 +94,21 @@ def make_user(session: Session) -> Callable[..., User]:
 
 
 @pytest.fixture
-def db_client(test_settings: Settings, session: Session) -> TestClient:
-    """A test client whose API uses the test database session."""
-    app = create_app(test_settings)
+def bill_store() -> Iterator[S3BillStore]:
+    """A private S3 bucket "test-bills" in moto: in memory, never real AWS."""
+    with mock_aws():
+        client = s3_client()
+        client.create_bucket(
+            Bucket="test-bills",
+            CreateBucketConfiguration={"LocationConstraint": "eu-central-1"},
+        )
+        yield S3BillStore("test-bills", client)
+
+
+@pytest.fixture
+def db_client(test_settings: Settings, session: Session, bill_store: S3BillStore) -> TestClient:
+    """A test client whose API uses the test database session and the moto bucket."""
+    app = create_app(test_settings, bill_store=bill_store)
     app.dependency_overrides[get_session] = lambda: session
     return TestClient(app)
 

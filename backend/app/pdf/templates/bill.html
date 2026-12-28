@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bill {{ bill.invoice_number }}</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm; }
+  body { font-family: sans-serif; font-size: 11pt; color: #1f2937; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .business { font-size: 10pt; color: #4b5563; }
+  .business strong { display: block; font-size: 16pt; color: #78350f; }
+  h1 { font-size: 20pt; margin: 14mm 0 2mm; color: #78350f; }
+  .meta { width: 100%; margin-bottom: 8mm; }
+  .meta td { padding: 1mm 0; vertical-align: top; }
+  .meta .label { color: #6b7280; width: 32mm; }
+  table.lines { width: 100%; border-collapse: collapse; }
+  table.lines th { text-align: left; font-size: 9.5pt; color: #6b7280; border-bottom: 1px solid #d1d5db; padding: 2mm 1mm; }
+  table.lines td { padding: 1.6mm 1mm; border-bottom: 1px solid #f3f4f6; }
+  table.lines .day td { font-weight: bold; background: #fffbeb; border-bottom: none; padding-top: 3mm; }
+  .num, table.lines th.num { text-align: right; white-space: nowrap; }
+  table.totals { margin: 8mm 0 0 auto; border-collapse: collapse; min-width: 75mm; }
+  table.totals td { padding: 1.4mm 1mm; }
+  table.totals .due td { font-size: 14pt; font-weight: bold; border-top: 2px solid #78350f; padding-top: 2.5mm; }
+  .empty { color: #6b7280; padding: 4mm 1mm; }
+  footer { margin-top: 14mm; font-size: 9.5pt; color: #4b5563; }
+</style>
+</head>
+<body>
+<header>
+  <div class="business">
+    <strong>{{ bill.business_name }}</strong>
+    {{ bill.business_address }}
+  </div>
+</header>
+
+<h1>Bill</h1>
+<table class="meta">
+  <tr><td class="label">Bill to</td><td><strong>{{ bill.customer_name }}</strong>{% if bill.customer_address %}<br>{{ bill.customer_address }}{% endif %}</td></tr>
+  <tr><td class="label">Invoice no.</td><td>{{ bill.invoice_number }}</td></tr>
+  <tr><td class="label">Issued</td><td>{{ bill.issue_date | de_date }}</td></tr>
+  <tr><td class="label">Period</td><td>{{ bill.period_start | de_date }} – {{ bill.period_end | de_date }}</td></tr>
+</table>
+
+<table class="lines">
+  <thead>
+    <tr><th>Product</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr>
+  </thead>
+  <tbody>
+  {% for day, lines in days %}
+    <tr class="day"><td colspan="4">{{ day | de_date }}</td></tr>
+    {% for line in lines %}
+    <tr>
+      <td>{{ line.product_name }}</td>
+      <td class="num">{{ line.quantity }}</td>
+      <td class="num">{{ line.unit_price_cents | eur }}</td>
+      <td class="num">{{ line.line_total_cents | eur }}</td>
+    </tr>
+    {% endfor %}
+  {% else %}
+    <tr><td colspan="4" class="empty">No deliveries this month.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<table class="totals">
+  <tr><td>Opening balance</td><td class="num">{{ bill.totals.opening_cents | eur }}</td></tr>
+  <tr><td>Orders</td><td class="num">{{ bill.totals.orders_cents | eur }}</td></tr>
+  <tr><td>Payments</td><td class="num">{{ (-bill.totals.payments_cents) | eur }}</td></tr>
+  <tr><td>Adjustments</td><td class="num">{{ bill.totals.adjustments_cents | eur }}</td></tr>
+  {% if bill.totals.closing_cents < 0 %}
+  <tr class="due"><td>Credit</td><td class="num">{{ (-bill.totals.closing_cents) | eur }}</td></tr>
+  {% else %}
+  <tr class="due"><td>Amount due</td><td class="num">{{ bill.totals.closing_cents | eur }}</td></tr>
+  {% endif %}
+</table>
+
+<footer>
+  <p>{{ vat_note }}</p>
+  <p>Thank you for your order.</p>
+</footer>
+</body>
+</html>

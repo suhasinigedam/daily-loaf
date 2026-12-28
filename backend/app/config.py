@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     cognito_client_id: str = ""
     bills_bucket: str
     s3_endpoint_url: str | None = None
+    aws_region: str = "eu-central-1"
     business_name: str
     business_address: str
     log_level: str = "INFO"

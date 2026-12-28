@@ -14,9 +14,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import CurrentUser
+from app.config import Settings
 from app.db import get_session
 from app.errors import DomainError, ErrorCode
 from app.models import User
+from app.storage import BillStore
 from app.tokens import read_access_token
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -42,3 +44,17 @@ def get_current_user(request: Request, session: SessionDep) -> CurrentUser:
 
 
 UserDep = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def get_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_bill_store(request: Request) -> BillStore:
+    store: BillStore = request.app.state.bill_store
+    return store
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+BillStoreDep = Annotated[BillStore, Depends(get_bill_store)]

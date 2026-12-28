@@ -1846,7 +1846,7 @@ git commit -m "feat(api): payments and adjustments with period lock"
     - Result = delivered order totals on or after the start − payments on or after the start + adjustments on or after the start.
   - **`outstanding_total(session) -> int`:** the sum of `max(current_balance, 0)` over all customers.
   - **Schemas:**
-    - `StatementOut {id, customer_id, customer_name, month: "YYYY-MM", invoice_number: "YYYY-MM-<customer_id>", opening_cents, orders_cents, payments_cents, adjustments_cents, closing_cents, status, issued_at, has_pdf}`.
+    - `StatementOut {id, customer_id, customer_name, customer_phone, month: "YYYY-MM", invoice_number: "YYYY-MM-<customer_id>", opening_cents, orders_cents, payments_cents, adjustments_cents, closing_cents, status, issued_at, has_pdf}`.
     - `StatementDetail` = `StatementOut` + `lines`.
     - `CustomerDetail` = `CustomerOut` + `balance_cents`.
   - **Routes:**
@@ -1982,7 +1982,7 @@ git commit -m "feat(api): monthly statement generation, carry-forward and balanc
     - `render_bill_pdf(data: BillData) -> bytes`. It renders the Jinja2 template, then WeasyPrint `HTML(string=...).write_pdf()`.
     - The template: A4 page; dates as `dd.mm.yyyy`; amounts through `format_eur`; lines grouped by delivery date; a totals block (Opening balance, Orders, Payments, Adjustments, **Amount due** / **Credit** when negative); and the exact §19 note.
   - **`storage.py`:**
-    - `class BillStore(Protocol)` with `put(key: str, data: bytes) -> None` and `presigned_url(key: str, expires_seconds: int = 300) -> str`.
+    - `class BillStore(Protocol)` with `put(key: str, data: bytes) -> None`, `get(key: str) -> bytes` and `presigned_url(key: str, expires_seconds: int = 300) -> str`.
     - `S3BillStore(bucket: str, client)`. `put` uses `ContentType="application/pdf"` and `ServerSideEncryption="AES256"`.
     - `make_bill_store(settings) -> S3BillStore`, which uses `s3_endpoint_url` when it is set.
   - **`create_app(..., bill_store: BillStore | None = None)`.**
@@ -1994,6 +1994,9 @@ git commit -m "feat(api): monthly statement generation, carry-forward and balanc
   - **Routes:**
     - `POST /statements/{id}/issue` returns `StatementOut`.
     - `GET /statements/{id}/pdf` returns `{"url": str}`, or `STATEMENT_NOT_ISSUED` for a draft.
+    - `GET /statements/{id}/pdf/file` returns the PDF bytes (`application/pdf`) to a signed-in user, or `STATEMENT_NOT_ISSUED` for a draft.
+      - Headers: `Content-Disposition: attachment; filename="daily-loaf-bill-<invoice_number>.pdf"` and `Cache-Control: no-store`.
+      - Why: the WhatsApp share button (FE-9) must attach the file itself. A presigned link expires after 5 minutes, and a lasting public link to a bill would leak personal data.
   - **Test fixture:** `bill_store` is a moto `mock_aws` S3 bucket `test-bills`, passed into `create_app` for `client`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -2071,7 +2074,11 @@ def test_issue_locks_and_stores_pdf(client, session, bill_store):
     assert key in url and "X-Amz-Expires=300" in url
 
 
-def test_pdf_of_draft_rejected(client, session): ...  # STATEMENT_NOT_ISSUED
+def test_pdf_of_draft_rejected(client, session): ...   # STATEMENT_NOT_ISSUED, for /pdf and /pdf/file
+
+def test_pdf_file_download(client, session, bill_store): ...
+    # issued statement → 200, content-type application/pdf, body starts with b"%PDF",
+    # filename daily-loaf-bill-2026-10-<customer_id>.pdf, Cache-Control no-store; no token → 401
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -3185,6 +3192,7 @@ git commit -m "feat(frontend): orders list, status actions and phone-first order
     - `generate(month: string): Observable<Statement[]>`
     - `issue(id: number): Observable<Statement>`
     - `pdfUrl(id: number): Observable<string>`
+    - `pdfFile(id: number): Observable<Blob>` (`GET /statements/{id}/pdf/file` with `responseType: "blob"`)
   - **`PaymentsPage`:**
     - A month selector (default: current month) and a customer filter.
     - The `PaymentFormComponent`: customer, amount, date (default today), method (Cash / Bank transfer / Other) and note. It uses `SKIP_ERROR_TOAST`, so field errors appear under their fields.
@@ -3244,6 +3252,12 @@ git commit -m "feat(frontend): payments and monthly balances"
     - The statement list: customer, invoice number, closing amount, and a Draft/Issued chip.
   - **Draft actions:** **Issue**, after the confirmation "Issuing locks <Month> for <customer>. Corrections then go into the next month as adjustments."
   - **Issued actions:** **Download PDF**. It calls `pdfUrl(id)`, then `window.open(url, "_blank", "noopener")`, so on phones the PDF opens in the built-in viewer.
+  - **Issued actions: Share on WhatsApp** (`shared/share-bill.ts`, `shareBill(statement, blob)`):
+    - Message: "Hello <customer_name>, here is your Daily Loaf bill for <Month YYYY>. Amount due: <closing>." When `closing_cents < 0` it says "Credit: <amount>." instead.
+    - Fetch the file with `pdfFile(id)` and wrap it as `new File([blob], "daily-loaf-bill-<invoice_number>.pdf", { type: "application/pdf" })`.
+    - **Phone:** if `navigator.canShare?.({ files: [file] })`, call `navigator.share({ files: [file], text })`. The share sheet lists WhatsApp; the user picks the chat. A cancelled share (`AbortError`) is not an error.
+    - **Desktop fallback:** download the file, then open `https://wa.me/<digits>?text=<encoded text>` with `noopener`. `<digits>` is the phone with everything but digits removed, a leading `00` dropped, and a leading `0` replaced by `49`. Without a phone, open `https://wa.me/?text=...`. Show "PDF downloaded. Attach it in the WhatsApp chat."
+    - No WhatsApp Business API (needs verification, costs per message) and no public bill links (GDPR).
   - **Issue all drafts** runs `from(drafts).pipe(concatMap(d => issue(d.id)))`, which issues one at a time and stops at the first error.
   - The `MONTH_NOT_ENDED`, `PREVIOUS_MONTH_NOT_ISSUED` and `LATER_MONTH_GENERATED` messages appear in an alert above the list (`SKIP_ERROR_TOAST`).
 
@@ -3253,6 +3267,9 @@ it("generate creates drafts for month", async () => { /* POST /statements/genera
 it("issue asks for confirmation then posts", async () => { /* dialog text contains "October 2026" */ });
 it("issue all stops at first error", async () => { /* 2 drafts, first 409 → second never requested */ });
 it("download opens presigned url", async () => { /* vi.spyOn(window, "open") called with returned url */ });
+it("share uses the share sheet with the PDF on phones", async () => { /* stub navigator.canShare → true, navigator.share spy; GET /pdf/file blob → share called with 1 application/pdf file and text containing "October 2026" and "8,50 €" */ });
+it("share falls back to wa.me on desktop", async () => { /* canShare undefined; phone "0151 1234567" → window.open("https://wa.me/491511234567?text=...", "_blank", "noopener") */ });
+it("cancelled share shows no error", async () => { /* share rejects with AbortError → no alert */ });
 it("month not ended shows alert", async () => { /* 409 MONTH_NOT_ENDED → "Bills can be issued after the month ends." */ });
 ```
 

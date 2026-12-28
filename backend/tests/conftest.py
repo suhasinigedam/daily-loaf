@@ -113,3 +113,10 @@ def auth_headers(db_client, make_user):
 @pytest.fixture
 def alembic_config(pg_url: str) -> Config:
     return alembic_cfg(pg_url)
+
+
+@pytest.fixture
+def client(db_client: TestClient, auth_headers: dict[str, str]) -> TestClient:
+    """A signed-in test client: every request carries the admin's Bearer token."""
+    db_client.headers.update(auth_headers)
+    return db_client

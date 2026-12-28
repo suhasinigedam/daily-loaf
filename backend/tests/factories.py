@@ -5,8 +5,17 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.domain.enums import OrderSource, OrderStatus, StatementStatus
-from app.models import BillingMonth, Customer, MonthlyStatement, Order, OrderItem, Product
+from app.domain.enums import OrderSource, OrderStatus, PaymentMethod, StatementStatus
+from app.models import (
+    Adjustment,
+    BillingMonth,
+    Customer,
+    MonthlyStatement,
+    Order,
+    OrderItem,
+    Payment,
+    Product,
+)
 from app.models.base import touch
 from app.services.rates import rate_for
 
@@ -84,3 +93,31 @@ def make_billing_month(session: Session, month: date) -> BillingMonth:
     session.add(billing_month)
     session.flush()
     return billing_month
+
+
+def make_payment(
+    session: Session,
+    customer: Customer,
+    amount_cents: int,
+    paid_on: date,
+    method: PaymentMethod = PaymentMethod.CASH,
+) -> Payment:
+    payment = Payment(
+        customer_id=customer.id, amount_cents=amount_cents, paid_on=paid_on, method=method
+    )
+    touch(payment, "test")
+    session.add(payment)
+    session.flush()
+    return payment
+
+
+def make_adjustment(
+    session: Session, customer: Customer, amount_cents: int, month: date, reason: str = "Test"
+) -> Adjustment:
+    adjustment = Adjustment(
+        customer_id=customer.id, amount_cents=amount_cents, applies_to_month=month, reason=reason
+    )
+    touch(adjustment, "test")
+    session.add(adjustment)
+    session.flush()
+    return adjustment

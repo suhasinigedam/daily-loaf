@@ -137,3 +137,23 @@ def es_url() -> Iterator[str]:
     )
     with container as es:
         yield f"http://{es.get_container_host_ip()}:{es.get_exposed_port(es.port)}"
+
+
+@pytest.fixture
+def sign_in(db_client: TestClient, make_user: Callable[..., User]) -> Callable[[], TestClient]:
+    """For tests that move the clock: call sign_in() *inside* time_machine.travel(...).
+
+    A token issued at the real time would look like it comes from the future after
+    travelling back, and would be refused.
+    """
+    make_user("admin@example.com", "test-password-123")
+
+    def _sign_in() -> TestClient:
+        r = db_client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@example.com", "password": "test-password-123"},
+        )
+        db_client.headers["Authorization"] = f"Bearer {r.json()['access_token']}"
+        return db_client
+
+    return _sign_in

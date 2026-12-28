@@ -39,6 +39,8 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# A deprecated SQLAlchemy call fails the tests now, not in production after the next upgrade.
+filterwarnings = ["error::sqlalchemy.exc.SADeprecationWarning"]
 
 
 [tool.ruff]

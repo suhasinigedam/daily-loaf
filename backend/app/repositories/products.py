@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.models import Product, ProductRate
@@ -23,10 +24,10 @@ def current_prices(session: Session, on: date) -> dict[int, int]:
     stmt = (
         select(ProductRate.product_id, ProductRate.price_cents)
         .where(ProductRate.effective_from <= on)
-        .distinct(ProductRate.product_id)
+        .ext(distinct_on(ProductRate.product_id))
         .order_by(ProductRate.product_id, ProductRate.effective_from.desc())
     )
-    return {product_id: price for product_id, price in session.execute(stmt).tuples()}
+    return {product_id: price for product_id, price in session.execute(stmt)}
 
 
 def rate_pairs(session: Session, product_id: int) -> list[tuple[date, int]]:
@@ -34,7 +35,7 @@ def rate_pairs(session: Session, product_id: int) -> list[tuple[date, int]]:
     stmt = select(ProductRate.effective_from, ProductRate.price_cents).where(
         ProductRate.product_id == product_id
     )
-    return list(session.execute(stmt).tuples())
+    return [(d, price) for d, price in session.execute(stmt)]
 
 
 def rates_newest_first(session: Session, product_id: int) -> Sequence[ProductRate]:

@@ -1,41 +1,59 @@
-"""GET /customers (list + search) and POST /customers (create). Login required."""
+"""Customers: list and search, create, read, change, deactivate, activate, anonymise."""
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import or_, select
+from typing import Annotated
+
+from fastapi import APIRouter, Query
 
 from app.api.deps import SessionDep, UserDep
-from app.models import Customer
-from app.models.base import touch
-from app.schemas.customers import CustomerIn, CustomerOut
+from app.schemas.common import Page
+from app.schemas.customers import CustomerIn, CustomerOut, CustomerPatch
+from app.services import customers as service
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
 
-@router.post("/{customer_id}/deactivate")
-def deactivate_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
-    customer = session.get(Customer, customer_id)
-    if customer is None:
-        raise HTTPException(status_code=404, detail="Customer not found")
-    customer.is_active = False
-    touch(customer, user.username)
-    session.flush()
-    return CustomerOut.model_validate(customer)
-
-
 @router.get("")
-def list_customers(session: SessionDep, user: UserDep, q: str = "") -> list[CustomerOut]:
-    stmt = select(Customer).order_by(Customer.name)
-    search = q.strip()
-    if search:
-        pattern = f"%{search}%"
-        stmt = stmt.where(or_(Customer.name.ilike(pattern), Customer.phone.ilike(pattern)))
-    return [CustomerOut.model_validate(c) for c in session.scalars(stmt)]
+def list_customers(
+    session: SessionDep,
+    user: UserDep,
+    q: str = "",
+    include_inactive: bool = False,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Page[CustomerOut]:
+    rows, total = service.search(session, q, include_inactive, limit, offset)
+    return Page(items=[CustomerOut.model_validate(c) for c in rows], total=total)
 
 
 @router.post("", status_code=201)
 def create_customer(body: CustomerIn, session: SessionDep, user: UserDep) -> CustomerOut:
-    customer = Customer(**body.model_dump())
-    touch(customer, user.username)
-    session.add(customer)
-    session.flush()
+    return CustomerOut.model_validate(service.create(session, body, user.username))
+
+
+@router.get("/{customer_id}")
+def get_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
+    return CustomerOut.model_validate(service.get_customer(session, customer_id))
+
+
+@router.patch("/{customer_id}")
+def update_customer(
+    customer_id: int, body: CustomerPatch, session: SessionDep, user: UserDep
+) -> CustomerOut:
+    return CustomerOut.model_validate(service.update(session, customer_id, body, user.username))
+
+
+@router.post("/{customer_id}/deactivate")
+def deactivate_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
+    customer = service.set_active(session, customer_id, False, user.username)
     return CustomerOut.model_validate(customer)
+
+
+@router.post("/{customer_id}/activate")
+def activate_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
+    customer = service.set_active(session, customer_id, True, user.username)
+    return CustomerOut.model_validate(customer)
+
+
+@router.post("/{customer_id}/anonymise")
+def anonymise_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
+    return CustomerOut.model_validate(service.anonymise(session, customer_id, user.username))

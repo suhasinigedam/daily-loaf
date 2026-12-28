@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     jwt_secret: str = ""
     jwt_expiry_minutes: int = 480
+    # Elasticsearch locally and in CI; Postgres search on AWS (same interface, BE-13).
+    search_backend: Literal["elasticsearch", "postgres"] = "postgres"
+    elasticsearch_url: str | None = None
 
     @model_validator(mode="after")
     def _dev_auth_only_locally(self) -> "Settings":
@@ -31,4 +34,10 @@ class Settings(BaseSettings):
     def _jwt_secret_is_strong(self) -> "Settings":
         if len(self.jwt_secret) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters")
+        return self
+
+    @model_validator(mode="after")
+    def _elasticsearch_needs_url(self) -> "Settings":
+        if self.search_backend == "elasticsearch" and not self.elasticsearch_url:
+            raise ValueError("ELASTICSEARCH_URL is required when SEARCH_BACKEND=elasticsearch")
         return self

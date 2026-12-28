@@ -7,6 +7,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
+from testcontainers.community.elasticsearch import ElasticSearchContainer
 from testcontainers.community.postgres import PostgresContainer
 
 from app.config import Settings
@@ -108,3 +109,31 @@ def auth_headers(db_client, make_user):
     )
     assert r.status_code == 200
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def alembic_config(pg_url: str) -> Config:
+    return alembic_cfg(pg_url)
+
+
+@pytest.fixture
+def client(db_client: TestClient, auth_headers: dict[str, str]) -> TestClient:
+    """A signed-in test client: every request carries the admin's Bearer token."""
+    db_client.headers.update(auth_headers)
+    return db_client
+
+
+# Keep in step with docker-compose.yml. The client's major version must match the server's.
+ES_IMAGE = "docker.elastic.co/elasticsearch/elasticsearch:9.6.0"
+
+
+@pytest.fixture(scope="session")
+def es_url() -> Iterator[str]:
+    """One throwaway Elasticsearch for the whole test run: single node, security off, 1 GB."""
+    container = (
+        ElasticSearchContainer(ES_IMAGE, mem_limit="1g")
+        .with_env("discovery.type", "single-node")
+        .with_env("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
+    )
+    with container as es:
+        yield f"http://{es.get_container_host_ip()}:{es.get_exposed_port(es.port)}"

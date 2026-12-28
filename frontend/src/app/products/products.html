@@ -1,0 +1,118 @@
+<div class="mx-auto max-w-2xl p-4 md:p-8">
+  <h1 class="text-2xl font-bold text-amber-900">Products &amp; prices</h1>
+  <p class="mt-1 text-sm text-gray-600">Prices on {{ today | deDate }}</p>
+
+  @if (loadError(); as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-red-700">{{ message }}</p>
+  }
+  @if (savedMessage(); as message) {
+    <p role="status" class="mt-4 rounded-md bg-green-50 p-3 text-green-800">Saved. {{ message }}</p>
+  }
+
+  <ul class="mt-4 divide-y divide-gray-100 rounded-xl bg-white shadow">
+    @for (product of products(); track product.id) {
+      <li class="px-4 py-2">
+        <div class="flex min-h-14 items-center justify-between gap-3">
+          <span class="font-medium text-gray-900">{{ product.name }}</span>
+          <div class="flex items-center gap-2">
+            <span class="tabular-nums text-gray-900">{{ product.price_cents | eur }}</span>
+            @if (editingId() !== product.id) {
+              <button
+                type="button"
+                (click)="startEdit(product)"
+                [attr.aria-label]="'New price for ' + product.name"
+                class="h-11 rounded-md px-3 text-amber-800 underline hover:bg-amber-50"
+              >
+                New price
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (editingId() === product.id) {
+          <form
+            [formGroup]="form"
+            (ngSubmit)="save(product)"
+            (keydown.escape)="cancelEdit()"
+            novalidate
+            class="mb-3 mt-1 space-y-3 rounded-lg bg-amber-50 p-3"
+          >
+            <div class="flex flex-wrap gap-3">
+              <div>
+                <label for="price" class="block text-sm font-medium text-gray-700"
+                  >New price (€)</label
+                >
+                <input
+                  id="price"
+                  formControlName="price"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0,45"
+                  class="mt-1 w-28 rounded-md border border-gray-300 px-2 py-2 text-right text-base"
+                />
+                @if (showError('price')) {
+                  <p class="mt-1 text-sm text-red-600">Enter a price above 0, e.g. 0,45</p>
+                }
+              </div>
+              <div>
+                <label for="from" class="block text-sm font-medium text-gray-700">Starts on</label>
+                <input
+                  id="from"
+                  type="date"
+                  formControlName="from"
+                  class="mt-1 rounded-md border border-gray-300 px-2 py-2 text-base"
+                />
+                @if (showError('from')) {
+                  <p class="mt-1 text-sm text-red-600">Pick the first day of the new price</p>
+                }
+              </div>
+            </div>
+
+            @if (saveError(); as message) {
+              <p role="alert" class="text-sm text-red-600">{{ message }}</p>
+            }
+
+            <div class="flex gap-2">
+              <button
+                type="submit"
+                [disabled]="saving()"
+                class="h-11 rounded-md bg-amber-700 px-4 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
+              >
+                {{ saving() ? 'Saving…' : 'Save' }}
+              </button>
+              <button
+                type="button"
+                (click)="cancelEdit()"
+                class="h-11 rounded-md border border-gray-300 bg-white px-4 text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+            </div>
+
+            @if (history().length) {
+              <div>
+                <h2 class="text-sm font-medium text-gray-700">Price history</h2>
+                <ul class="mt-1 text-sm text-gray-700">
+                  @for (rate of history(); track rate.id) {
+                    <li class="tabular-nums">
+                      {{ rate.price_cents | eur }} from {{ rate.effective_from | deDate }}
+                      @if (rate.effective_from > today) {
+                        <span class="ml-1 rounded bg-amber-200 px-1 text-xs text-amber-900"
+                          >upcoming</span
+                        >
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </form>
+        }
+      </li>
+    } @empty {
+      @if (!loadError()) {
+        <li class="px-4 py-6 text-center text-gray-500">No products yet.</li>
+      }
+    }
+  </ul>
+</div>

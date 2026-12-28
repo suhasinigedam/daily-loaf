@@ -2,7 +2,17 @@ from fastapi import FastAPI
 
 from app.api.errors import install_error_handlers
 from app.api.middleware import RequestIdMiddleware
-from app.api.routes import adjustments, auth, customers, health, me, orders, payments, products
+from app.api.routes import (
+    adjustments,
+    auth,
+    customers,
+    health,
+    me,
+    orders,
+    payments,
+    products,
+    statements,
+)
 from app.config import Settings
 from app.db import make_session_factory
 from app.logging_config import configure_logging
@@ -25,4 +35,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(orders.router, prefix="/api/v1")
     app.include_router(payments.router, prefix="/api/v1")
     app.include_router(adjustments.router, prefix="/api/v1")
+    app.include_router(statements.router, prefix="/api/v1")
     return app

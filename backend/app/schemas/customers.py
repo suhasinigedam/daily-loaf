@@ -49,3 +49,9 @@ class CustomerOut(BaseModel):
     anonymised_at: datetime | None
     created_at: datetime
     created_by: str
+
+
+class CustomerDetail(CustomerOut):
+    """One customer, with what they owe right now (negative is a credit)."""
+
+    balance_cents: int

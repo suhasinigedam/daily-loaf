@@ -6,8 +6,9 @@ from fastapi import APIRouter, Query
 
 from app.api.deps import SessionDep, UserDep
 from app.schemas.common import Page
-from app.schemas.customers import CustomerIn, CustomerOut, CustomerPatch
+from app.schemas.customers import CustomerDetail, CustomerIn, CustomerOut, CustomerPatch
 from app.services import customers as service
+from app.services.statements import current_balance
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -31,8 +32,12 @@ def create_customer(body: CustomerIn, session: SessionDep, user: UserDep) -> Cus
 
 
 @router.get("/{customer_id}")
-def get_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerOut:
-    return CustomerOut.model_validate(service.get_customer(session, customer_id))
+def get_customer(customer_id: int, session: SessionDep, user: UserDep) -> CustomerDetail:
+    customer = service.get_customer(session, customer_id)
+    return CustomerDetail(
+        **CustomerOut.model_validate(customer).model_dump(),
+        balance_cents=current_balance(session, customer.id),
+    )
 
 
 @router.patch("/{customer_id}")

@@ -108,3 +108,8 @@ def auth_headers(db_client, make_user):
     )
     assert r.status_code == 200
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def alembic_config(pg_url: str) -> Config:
+    return alembic_cfg(pg_url)

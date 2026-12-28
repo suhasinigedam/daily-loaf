@@ -17,3 +17,10 @@ export function formatDateDe(isoDate: string): string {
   const [year, month, day] = isoDate.split('-');
   return `${day}.${month}.${year}`;
 }
+
+/** "2026-11-10" plus n days → "YYYY-MM-DD". Works in UTC, so summer time can't skip a day. */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

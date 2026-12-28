@@ -1,0 +1,145 @@
+<div class="mx-auto max-w-4xl p-4 md:p-8">
+  <div class="flex items-center justify-between gap-4">
+    <h1 class="text-2xl font-bold text-amber-900">Orders</h1>
+    <a
+      routerLink="/orders/new"
+      [queryParams]="{ date: date() }"
+      class="flex min-h-11 items-center rounded-md bg-amber-700 px-4 font-medium text-white hover:bg-amber-800"
+    >
+      + New
+    </a>
+  </div>
+
+  <div class="mt-4 flex flex-wrap items-end gap-2">
+    <div>
+      <label for="orders-date" class="block text-sm font-medium text-gray-700">Delivery date</label>
+      <input
+        id="orders-date"
+        type="date"
+        [value]="date()"
+        (change)="setDate($any($event.target).value)"
+        class="mt-1 h-11 rounded-md border border-gray-300 px-3 text-base"
+      />
+    </div>
+    <button
+      type="button"
+      class="h-11 rounded-full border px-4 text-sm"
+      [class]="date() === today ? 'border-amber-700 bg-amber-700 text-white' : 'border-gray-300'"
+      [attr.aria-pressed]="date() === today"
+      (click)="setDate(today)"
+    >
+      Today
+    </button>
+    <button
+      type="button"
+      class="h-11 rounded-full border px-4 text-sm"
+      [class]="date() === tomorrow ? 'border-amber-700 bg-amber-700 text-white' : 'border-gray-300'"
+      [attr.aria-pressed]="date() === tomorrow"
+      (click)="setDate(tomorrow)"
+    >
+      Tomorrow
+    </button>
+  </div>
+
+  <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+    @for (s of allStatuses; track s) {
+      <button
+        type="button"
+        class="h-11 rounded-full border px-3 text-sm"
+        [class]="
+          statuses().includes(s)
+            ? 'border-amber-700 bg-amber-50 font-medium text-amber-900'
+            : 'border-gray-300 text-gray-700'
+        "
+        [attr.aria-pressed]="statuses().includes(s)"
+        (click)="toggleStatus(s)"
+      >
+        {{ statusLabel[s] }}
+      </button>
+    }
+  </div>
+
+  @if (actionError(); as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{{ message }}</p>
+  }
+  @if (loadError(); as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{{ message }}</p>
+  }
+
+  <p class="mt-4 text-sm text-gray-600">
+    {{ date() | deDate }} · {{ orders().length }} orders · {{ dayTotal() | eur }}
+  </p>
+
+  <ul class="mt-2 grid gap-3 md:grid-cols-2">
+    @for (order of orders(); track order.id) {
+      <li class="rounded-xl bg-white p-4 shadow">
+        <div class="flex items-start justify-between gap-2">
+          <a
+            [routerLink]="['/orders', order.id]"
+            class="font-semibold text-gray-900 underline-offset-2 hover:underline"
+          >
+            {{ order.customer_name }}
+          </a>
+          <span class="rounded px-2 py-0.5 text-xs font-medium" [class]="statusClass[order.status]">
+            {{ statusLabel[order.status] }}
+          </span>
+        </div>
+        <p class="mt-1 text-sm text-gray-700">{{ itemSummary(order) }}</p>
+        <p class="mt-1 font-medium text-gray-900">{{ order.total_cents | eur }}</p>
+
+        <div class="mt-3 flex flex-wrap gap-2">
+          @if (nextAction[order.status]; as action) {
+            <button
+              type="button"
+              class="h-11 rounded-md bg-amber-700 px-4 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+              [disabled]="busyId() === order.id"
+              [attr.aria-label]="action.label + ': ' + order.customer_name"
+              (click)="advance(order)"
+            >
+              {{ action.label }}
+            </button>
+          }
+          @if (isEditable(order.status)) {
+            <a
+              [routerLink]="['/orders', order.id]"
+              class="flex h-11 items-center rounded-md border border-gray-300 px-4 text-sm text-gray-800"
+              [attr.aria-label]="'Edit order for ' + order.customer_name"
+            >
+              Edit
+            </a>
+          }
+          @if (canCancel(order.status)) {
+            <button
+              type="button"
+              class="h-11 rounded-md px-4 text-sm text-red-700 hover:bg-red-50"
+              [attr.aria-label]="'Cancel order for ' + order.customer_name"
+              (click)="pendingCancel.set(order)"
+            >
+              Cancel
+            </button>
+          }
+        </div>
+      </li>
+    } @empty {
+      @if (!loading()) {
+        <li class="text-gray-500">No orders for this day.</li>
+      }
+    }
+  </ul>
+</div>
+
+@if (pendingCancel(); as order) {
+  <app-confirm-dialog
+    title="Cancel this order?"
+    [message]="
+      'The order for ' +
+      order.customer_name +
+      ' (' +
+      (order.total_cents | eur) +
+      ') will be cancelled.'
+    "
+    confirmLabel="Cancel order"
+    (confirmed)="confirmCancel(order)"
+    (cancelled)="pendingCancel.set(null)"
+  />
+}

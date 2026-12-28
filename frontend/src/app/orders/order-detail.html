@@ -1,0 +1,113 @@
+<div class="mx-auto max-w-xl p-4 md:p-8">
+  <a
+    routerLink="/orders"
+    [queryParams]="order() ? { date: order()!.delivery_date } : {}"
+    class="text-sm text-amber-800 underline"
+  >
+    ← Orders
+  </a>
+
+  @if (error(); as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{{ message }}</p>
+  }
+
+  @if (order(); as o) {
+    <div class="mt-2 flex items-start justify-between gap-2">
+      <h1 class="text-2xl font-bold text-amber-900">{{ o.customer_name }}</h1>
+      <span class="rounded px-2 py-0.5 text-xs font-medium" [class]="statusClass[o.status]">
+        {{ statusLabel[o.status] }}
+      </span>
+    </div>
+    <p class="text-sm text-gray-600">
+      Delivery {{ o.delivery_date | deDate }} · via {{ sourceLabel[o.source] }} · Order #{{ o.id }}
+    </p>
+
+    @if (editing()) {
+      <div class="mt-4">
+        <app-order-form [initial]="o" (saved)="saved($event)" />
+        <button
+          type="button"
+          class="mt-2 h-11 text-sm text-gray-700 underline"
+          (click)="editing.set(false)"
+        >
+          Stop editing
+        </button>
+      </div>
+    } @else {
+      <table class="mt-4 w-full rounded-xl bg-white text-left text-sm shadow">
+        <thead class="text-gray-600">
+          <tr>
+            <th class="p-3 font-medium">Product</th>
+            <th class="p-3 text-right font-medium">Qty</th>
+            <th class="p-3 text-right font-medium">Price</th>
+            <th class="p-3 text-right font-medium">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of o.items; track i.product_id) {
+            <tr class="border-t border-gray-100">
+              <td class="p-3">{{ i.product_name }}</td>
+              <td class="p-3 text-right">{{ i.quantity }}</td>
+              <td class="p-3 text-right">{{ i.unit_price_cents | eur }}</td>
+              <td class="p-3 text-right">{{ i.line_total_cents | eur }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="border-t border-gray-200 font-bold">
+            <td class="p-3" colspan="3">Total</td>
+            <td class="p-3 text-right">{{ o.total_cents | eur }}</td>
+          </tr>
+        </tfoot>
+      </table>
+      @if (o.notes) {
+        <p class="mt-3 whitespace-pre-line rounded-md bg-amber-50 p-3 text-sm text-gray-800">
+          {{ o.notes }}
+        </p>
+      }
+
+      <div class="mt-4 flex flex-wrap gap-2">
+        @if (nextAction[o.status]; as action) {
+          <button
+            type="button"
+            class="h-11 rounded-md bg-amber-700 px-4 font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+            [disabled]="busy()"
+            (click)="advance(o)"
+          >
+            {{ action.label }}
+          </button>
+        }
+        @if (isEditable(o.status)) {
+          <button
+            type="button"
+            class="h-11 rounded-md border border-gray-300 px-4"
+            (click)="editing.set(true)"
+          >
+            Edit
+          </button>
+        }
+        @if (canCancel(o.status)) {
+          <button
+            type="button"
+            class="h-11 rounded-md px-4 text-red-700 hover:bg-red-50"
+            (click)="confirmingCancel.set(true)"
+          >
+            Cancel order
+          </button>
+        }
+      </div>
+    }
+
+    @if (confirmingCancel()) {
+      <app-confirm-dialog
+        title="Cancel this order?"
+        [message]="
+          'The order for ' + o.customer_name + ' (' + (o.total_cents | eur) + ') will be cancelled.'
+        "
+        confirmLabel="Cancel order"
+        (confirmed)="cancel(o)"
+        (cancelled)="confirmingCancel.set(false)"
+      />
+    }
+  }
+</div>

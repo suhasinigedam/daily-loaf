@@ -1,0 +1,102 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate class="flex flex-col gap-5">
+  <div>
+    <label for="order-customer" class="block text-sm font-medium text-gray-700">Customer</label>
+    <select
+      id="order-customer"
+      formControlName="customerId"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base"
+    >
+      <option [ngValue]="null" disabled>Choose a customer</option>
+      @for (c of customers(); track c.id) {
+        <option [ngValue]="c.id">{{ c.name }}</option>
+      }
+    </select>
+    @if (showCustomerError()) {
+      <p class="mt-1 text-sm text-red-700">Choose a customer</p>
+    }
+    @if (customerError(); as message) {
+      <p class="mt-1 text-sm text-red-700">{{ message }}</p>
+    }
+  </div>
+
+  <div>
+    <label for="order-date" class="block text-sm font-medium text-gray-700">Delivery date</label>
+    <input
+      id="order-date"
+      type="date"
+      formControlName="deliveryDate"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-base"
+    />
+    @if (dateError(); as message) {
+      <p class="mt-1 text-sm text-red-700">{{ message }}</p>
+    }
+  </div>
+
+  <fieldset>
+    <legend class="text-sm font-medium text-gray-700">Order came by</legend>
+    <div class="mt-1 grid grid-cols-3 overflow-hidden rounded-md border border-gray-300">
+      @for (s of sources; track s.value) {
+        <label
+          class="flex h-11 cursor-pointer items-center justify-center text-sm has-[:checked]:bg-amber-700 has-[:checked]:font-medium has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-300"
+        >
+          <input type="radio" class="sr-only" formControlName="source" [value]="s.value" />
+          {{ s.label }}
+        </label>
+      }
+    </div>
+  </fieldset>
+
+  <fieldset formGroupName="items">
+    <legend class="text-sm font-medium text-gray-700">Items</legend>
+    <ul class="mt-1 divide-y divide-gray-100 rounded-xl bg-white shadow">
+      @for (p of products(); track p.id) {
+        <li class="flex items-center justify-between gap-3 p-3" [attr.data-product]="p.code">
+          <div class="min-w-0">
+            <p class="font-medium text-gray-900">{{ p.name }}</p>
+            @if (p.price_cents === null) {
+              <p class="text-sm text-red-700">No price for this date</p>
+            } @else {
+              <p class="text-sm text-gray-600">{{ p.price_cents | eur }}</p>
+            }
+            @if (itemErrors()[p.code]; as message) {
+              <p class="text-sm text-red-700">{{ message }}</p>
+            }
+          </div>
+          <app-quantity-stepper [formControlName]="p.code" [label]="p.name" />
+        </li>
+      } @empty {
+        <li class="p-3 text-gray-500">Loading products…</li>
+      }
+    </ul>
+  </fieldset>
+
+  <div>
+    <label for="order-notes" class="block text-sm font-medium text-gray-700">Notes</label>
+    <textarea
+      id="order-notes"
+      formControlName="notes"
+      rows="2"
+      class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-base"
+    ></textarea>
+  </div>
+
+  <!-- Sticky footer: the total and Save stay under the thumb while scrolling. -->
+  <div
+    class="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t border-gray-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+  >
+    <div>
+      <p class="text-xs text-gray-600">Total</p>
+      <p class="text-xl font-bold text-gray-900" data-testid="order-total">{{ total() | eur }}</p>
+      @if (formError(); as message) {
+        <p role="alert" class="text-sm text-red-700">{{ message }}</p>
+      }
+    </div>
+    <button
+      type="submit"
+      class="h-11 rounded-md bg-amber-700 px-6 font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+      [disabled]="saving() || blocked()"
+    >
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+  </div>
+</form>

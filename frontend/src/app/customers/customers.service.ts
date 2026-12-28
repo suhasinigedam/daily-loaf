@@ -16,6 +16,12 @@ export class CustomersService {
     return this.http.get<Page<Customer>>(this.url, { params }).pipe(map((page) => page.items));
   }
 
+  /** Active customers, by name, for choosing who an order is for. */
+  active(): Observable<Customer[]> {
+    const params = new HttpParams().set('limit', 200);
+    return this.http.get<Page<Customer>>(this.url, { params }).pipe(map((page) => page.items));
+  }
+
   /** Save a new customer in the database. */
   create(input: CustomerInput): Observable<Customer> {
     return this.http.post<Customer>(this.url, input);

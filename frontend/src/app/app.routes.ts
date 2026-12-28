@@ -19,6 +19,18 @@ export const routes: Routes = [
     loadComponent: () => import('./customers/customer-form').then((m) => m.CustomerForm),
   },
   {
+    path: 'orders',
+    loadComponent: () => import('./orders/orders').then((m) => m.Orders),
+  },
+  {
+    path: 'orders/new',
+    loadComponent: () => import('./orders/new-order').then((m) => m.NewOrder),
+  },
+  {
+    path: 'orders/:id',
+    loadComponent: () => import('./orders/order-detail').then((m) => m.OrderDetail),
+  },
+  {
     path: 'products',
     loadComponent: () => import('./products/products').then((m) => m.Products),
   },

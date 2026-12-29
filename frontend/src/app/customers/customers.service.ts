@@ -22,6 +22,14 @@ export class CustomersService {
     return this.http.get<Page<Customer>>(this.url, { params }).pipe(map((page) => page.items));
   }
 
+  /** Everyone who can still pay: active and inactive, but not anonymised. */
+  all(): Observable<Customer[]> {
+    const params = new HttpParams().set('include_inactive', 'true').set('limit', 200);
+    return this.http
+      .get<Page<Customer>>(this.url, { params })
+      .pipe(map((page) => page.items.filter((c) => !c.anonymised_at)));
+  }
+
   /** Save a new customer in the database. */
   create(input: CustomerInput): Observable<Customer> {
     return this.http.post<Customer>(this.url, input);

@@ -24,6 +24,11 @@ const MESSAGES: Record<string, string> = {
   CUSTOMER_INACTIVE: 'This customer is inactive.',
   PERIOD_LOCKED: 'This month is already billed for this customer.',
   RATE_EXISTS: 'A price already starts on this date.',
+  PREVIOUS_MONTH_NOT_ISSUED: "Issue last month's bills first.",
+  LATER_MONTH_GENERATED: 'A later month has already been generated.',
+  MONTH_NOT_ENDED: 'Bills can be issued after the month ends.',
+  STATEMENT_ALREADY_ISSUED: 'This bill is already issued.',
+  STATEMENT_NOT_ISSUED: 'Issue this bill before downloading it.',
 };
 
 /** A sentence for the user, from the error code (table in the plan's "Error codes"). */

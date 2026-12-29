@@ -11,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
         <h1 class="text-2xl font-bold text-amber-900">Hello, {{ auth.user()?.username }}!</h1>
         <p class="mt-2 text-gray-600">You are signed in.</p>
         <a routerLink="/orders" class="mt-4 block text-amber-800 underline">Orders</a>
+        <a routerLink="/bills" class="mt-4 block text-amber-800 underline">Bills</a>
         <a routerLink="/customers" class="mt-4 block text-amber-800 underline">Customers</a>
         <a routerLink="/products" class="mt-4 block text-amber-800 underline">Products</a>
         <button (click)="logout()" class="mt-4 min-h-11 rounded-md bg-amber-700 px-4 text-white">

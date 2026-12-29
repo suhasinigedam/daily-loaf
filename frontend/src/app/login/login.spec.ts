@@ -46,11 +46,11 @@ describe('Login page', () => {
     expect(fakeAuth.login).not.toHaveBeenCalled();
   });
 
-  it('logs in and goes to /welcome', async () => {
+  it('logs in and goes to the dashboard', async () => {
     const { fakeAuth, navigate } = await setup('success');
     await fillAndSubmit('asha@example.com', 'secret-password');
     expect(fakeAuth.login).toHaveBeenCalledWith('asha@example.com', 'secret-password');
-    expect(navigate).toHaveBeenCalledWith(['/welcome']);
+    expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
   it('shows a clear message for a wrong password', async () => {

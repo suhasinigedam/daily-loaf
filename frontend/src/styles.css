@@ -1,2 +1,7 @@
 /* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
+/* Every tap target is at least 44×44 px (Apple and WCAG 2.5.5 guidance). */
+@utility touch {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}

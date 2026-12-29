@@ -39,7 +39,7 @@ export class Login {
     }
     const { email, password } = this.form.getRawValue();
      this.auth.login(email, password).subscribe({
-      next: () => this.router.navigate(['/welcome']),
+      next: () => this.router.navigate(['/']),
       error: (err: HttpErrorResponse) =>
         this.loginError.set(
           err.status === 401

@@ -16,15 +16,18 @@ from app.api.routes import (
 from app.config import Settings
 from app.db import make_session_factory
 from app.logging_config import configure_logging
+from app.storage import BillStore, make_bill_store
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, bill_store: BillStore | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level)
 
     app = FastAPI(title="Daily Loaf API", version="0.1.0")
     app.state.settings = settings
     app.state.session_factory = make_session_factory(settings.database_url)
+    # Tests pass a store backed by moto; the real app talks to S3 (or the local moto server).
+    app.state.bill_store = bill_store or make_bill_store(settings)
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)
     app.include_router(health.router, prefix="/api/v1")

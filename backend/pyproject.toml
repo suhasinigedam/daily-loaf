@@ -22,14 +22,17 @@ dependencies = [
     "sqlalchemy>=2.1.8",
     "tzdata>=2026.6",
     "uvicorn>=0.54.0",
+    "weasyprint>=66",
 ]
 
 [dependency-groups]
 dev = [
     "bandit>=1.9.4",
     "httpx>=0.28.1",
+    "moto[s3]>=5",
     "mypy>=2.4.1",
     "pip-audit>=2.10.1",
+    "pypdf>=5",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.4",
@@ -57,6 +60,12 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
+
+# These libraries ship without type information; their calls are wrapped in app/storage.py
+# and app/pdf/render.py, which declare the types they return.
+[[tool.mypy.overrides]]
+module = ["boto3", "botocore.*", "weasyprint"]
+ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["app"]

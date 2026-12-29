@@ -2,12 +2,18 @@
 
 from dataclasses import asdict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from app.api.deps import SessionDep, UserDep
+from app.api.deps import BillStoreDep, SessionDep, SettingsDep, UserDep
 from app.clock import format_month, parse_month
 from app.models import Customer, MonthlyStatement
-from app.schemas.statements import GenerateIn, StatementDetail, StatementLineOut, StatementOut
+from app.schemas.statements import (
+    GenerateIn,
+    PdfLink,
+    StatementDetail,
+    StatementLineOut,
+    StatementOut,
+)
 from app.services import statements as service
 
 router = APIRouter(prefix="/statements", tags=["statements"])
@@ -53,4 +59,45 @@ def get_statement(statement_id: int, session: SessionDep, user: UserDep) -> Stat
     return StatementDetail(
         **to_out(s, c).model_dump(),
         lines=[StatementLineOut(**asdict(line)) for line in lines],
+    )
+
+
+@router.post("/{statement_id}/issue")
+def issue(
+    statement_id: int,
+    session: SessionDep,
+    user: UserDep,
+    store: BillStoreDep,
+    settings: SettingsDep,
+) -> StatementOut:
+    service.issue_statement(session, statement_id, user.username, store, settings)
+    s, c = service.get_statement(session, statement_id)
+    return to_out(s, c)
+
+
+@router.get("/{statement_id}/pdf")
+def pdf_link(statement_id: int, session: SessionDep, user: UserDep, store: BillStoreDep) -> PdfLink:
+    """A link that works for 5 minutes: the bucket itself stays private."""
+    _, key = service.issued_pdf_key(session, statement_id)
+    return PdfLink(url=store.presigned_url(key, expires_seconds=300))
+
+
+@router.get(
+    "/{statement_id}/pdf/file",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def pdf_file(
+    statement_id: int, session: SessionDep, user: UserDep, store: BillStoreDep
+) -> Response:
+    """The PDF itself, for the share button: a file can be attached to a WhatsApp chat."""
+    statement, key = service.issued_pdf_key(session, statement_id)
+    filename = f"daily-loaf-bill-{service.invoice_number(statement)}.pdf"
+    return Response(
+        content=store.get(key),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",  # personal data: don't keep copies in caches
+        },
     )

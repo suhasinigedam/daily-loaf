@@ -49,3 +49,7 @@ class StatementLineOut(BaseModel):
 
 class StatementDetail(StatementOut):
     lines: list[StatementLineOut]
+
+
+class PdfLink(BaseModel):
+    url: str

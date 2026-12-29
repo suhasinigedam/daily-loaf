@@ -18,6 +18,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      # WeasyPrint (PDF bills) needs Pango and HarfBuzz from the system.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -27,4 +29,9 @@ jobs:
       - run: uv run mypy app
       - run: uv run pytest --cov --cov-report=term-missing
       - run: uv run bandit -r app -q
-      - run: uv run pip-audit
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow 13.0.0 can crash in ImageMath
+      # divide/modulo on a crafted TIFF. Pillow is only here through WeasyPrint; the app
+      # never uses ImageMath, bills contain no images, and users can't upload files.
+      # No fixed version exists yet (checked 2026-12-29). Remove this ignore when
+      # Dependabot offers a Pillow release that fixes it.
+      - run: uv run pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9

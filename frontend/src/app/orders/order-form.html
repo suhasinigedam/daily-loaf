@@ -80,9 +80,10 @@
     ></textarea>
   </div>
 
-  <!-- Sticky footer: the total and Save stay under the thumb while scrolling. -->
+  <!-- Sticky footer: the total and Save stay under the thumb while scrolling.
+       On a phone it sits just above the tab bar (4rem + the iPhone home-bar area). -->
   <div
-    class="sticky bottom-0 -mx-4 flex items-center justify-between gap-4 border-t border-gray-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+    class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-4 flex items-center justify-between gap-4 border-t border-gray-200 bg-white px-4 py-3 lg:bottom-0"
   >
     <div>
       <p class="text-xs text-gray-600">Total</p>

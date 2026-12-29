@@ -10,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
       <div class="w-full max-w-sm rounded-xl bg-white p-6 text-center shadow">
         <h1 class="text-2xl font-bold text-amber-900">Hello, {{ auth.user()?.username }}!</h1>
         <p class="mt-2 text-gray-600">You are signed in.</p>
+        <a routerLink="/dashboard" class="mt-4 block text-amber-800 underline">Dashboard</a>
         <a routerLink="/orders" class="mt-4 block text-amber-800 underline">Orders</a>
         <a routerLink="/payments" class="mt-4 block text-amber-800 underline">Payments</a>
         <a routerLink="/bills" class="mt-4 block text-amber-800 underline">Bills</a>

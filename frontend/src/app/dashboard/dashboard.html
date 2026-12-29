@@ -1,0 +1,70 @@
+<div class="mx-auto max-w-4xl p-4 md:p-8">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h1 class="text-2xl font-bold text-amber-900">
+      Today
+      @if (state().data; as d) {
+        · {{ d.date | deDate }}
+      }
+    </h1>
+    <a
+      routerLink="/orders/new"
+      class="flex h-11 items-center rounded-md bg-amber-700 px-4 font-medium text-white hover:bg-amber-800"
+      >New order</a
+    >
+  </div>
+
+  @if (state().error; as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
+      {{ message }}
+      @if (state().data) {
+        Showing the figures from {{ time(state().updatedAt!) }}.
+      }
+    </p>
+  }
+
+  @if (state().data; as d) {
+    <nav aria-label="Today's orders by status" class="mt-4 flex flex-wrap gap-2">
+      @for (s of statuses; track s) {
+        <a
+          routerLink="/orders"
+          [queryParams]="{ status: s, date: d.date }"
+          class="flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium"
+          [class]="statusClass[s]"
+        >
+          {{ statusLabel[s] }}
+          <span class="font-bold">{{ d.orders_by_status[s] }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="mt-4 grid gap-4 md:grid-cols-3">
+      <section class="rounded-xl bg-white p-4 shadow md:col-span-2" aria-labelledby="bake-heading">
+        <h2 id="bake-heading" class="font-semibold text-gray-900">To bake</h2>
+        <ul class="mt-2 divide-y divide-gray-100">
+          @for (t of d.baking_totals; track t.product_code) {
+            <li class="flex items-center justify-between py-2">
+              <span class="text-gray-900">{{ t.product_name }}</span>
+              <span class="text-2xl font-bold text-gray-900">{{ t.quantity }}</span>
+            </li>
+          } @empty {
+            <li class="py-2 text-gray-500">Nothing to bake today</li>
+          }
+        </ul>
+      </section>
+
+      <section class="rounded-xl bg-white p-4 shadow" aria-labelledby="outstanding-heading">
+        <h2 id="outstanding-heading" class="font-semibold text-gray-900">Outstanding</h2>
+        <p class="mt-2 text-2xl font-bold text-gray-900">{{ d.outstanding_cents | eur }}</p>
+        <a routerLink="/payments" class="mt-2 inline-block text-sm text-amber-800 underline"
+          >Record a payment</a
+        >
+      </section>
+    </div>
+
+    @if (state().updatedAt; as at) {
+      <p class="mt-4 text-xs text-gray-500">Updated {{ time(at) }} · refreshes every minute</p>
+    }
+  } @else if (!state().error) {
+    <p class="mt-4 text-gray-500">Loading…</p>
+  }
+</div>

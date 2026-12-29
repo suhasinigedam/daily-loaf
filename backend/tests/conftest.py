@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from elasticsearch import Elasticsearch
+from fastapi import Request
 from fastapi.testclient import TestClient
 from moto import mock_aws
 from sqlalchemy import Engine, create_engine
@@ -15,6 +17,11 @@ from app.config import Settings
 from app.db import get_session
 from app.main import create_app
 from app.models import User
+from app.search.base import SearchBackend
+from app.search.es_backend import ElasticsearchBackend
+from app.search.mapping import recreate_index
+from app.search.pg_backend import PostgresBackend
+from app.search.sync import apply_pending, discard_pending
 from app.security import hash_password
 from app.storage import S3BillStore, s3_client
 
@@ -105,12 +112,40 @@ def bill_store() -> Iterator[S3BillStore]:
         yield S3BillStore("test-bills", client)
 
 
+def make_client(
+    settings: Settings, session: Session, bill_store: S3BillStore, search: SearchBackend
+) -> TestClient:
+    """A test client whose API uses the test session, the moto bucket and this search backend."""
+    app = create_app(settings, bill_store=bill_store, search_backend=search)
+
+    def test_session(request: Request) -> Iterator[Session]:
+        # Like get_session, with flush instead of commit (the test rolls everything back).
+        try:
+            yield session
+            session.flush()
+        except Exception:
+            discard_pending(session)
+            raise
+        apply_pending(session, request.app.state.search)
+
+    app.dependency_overrides[get_session] = test_session
+    return TestClient(app)
+
+
+def signed_in(client: TestClient, make_user: Callable[..., User]) -> TestClient:
+    make_user("admin@example.com", "test-password-123")
+    r = client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@example.com", "password": "test-password-123"},
+    )
+    client.headers["Authorization"] = f"Bearer {r.json()['access_token']}"
+    return client
+
+
 @pytest.fixture
 def db_client(test_settings: Settings, session: Session, bill_store: S3BillStore) -> TestClient:
     """A test client whose API uses the test database session and the moto bucket."""
-    app = create_app(test_settings, bill_store=bill_store)
-    app.dependency_overrides[get_session] = lambda: session
-    return TestClient(app)
+    return make_client(test_settings, session, bill_store, PostgresBackend())
 
 
 @pytest.fixture
@@ -171,3 +206,52 @@ def sign_in(db_client: TestClient, make_user: Callable[..., User]) -> Callable[[
         return db_client
 
     return _sign_in
+
+
+@pytest.fixture
+def es_backend(es_url: str) -> ElasticsearchBackend:
+    """Elasticsearch with an empty index: the index outlives the rolled-back test data."""
+    es = Elasticsearch(es_url)
+    recreate_index(es)
+    return ElasticsearchBackend(es)
+
+
+@pytest.fixture(params=["postgres", "elasticsearch"])
+def search_client(
+    request: pytest.FixtureRequest,
+    test_settings: Settings,
+    session: Session,
+    bill_store: S3BillStore,
+    make_user: Callable[..., User],
+) -> TestClient:
+    """A signed-in client, once per search backend: both must give the same answers."""
+    backend: SearchBackend = (
+        PostgresBackend()
+        if request.param == "postgres"
+        else request.getfixturevalue("es_backend")  # starts Elasticsearch only when needed
+    )
+    return signed_in(make_client(test_settings, session, bill_store, backend), make_user)
+
+
+@pytest.fixture
+def es_client(
+    es_backend: ElasticsearchBackend,
+    test_settings: Settings,
+    session: Session,
+    bill_store: S3BillStore,
+    make_user: Callable[..., User],
+) -> TestClient:
+    """A signed-in client using Elasticsearch only."""
+    return signed_in(make_client(test_settings, session, bill_store, es_backend), make_user)
+
+
+@pytest.fixture
+def client_with_dead_es(
+    test_settings: Settings,
+    session: Session,
+    bill_store: S3BillStore,
+    make_user: Callable[..., User],
+) -> TestClient:
+    """Elasticsearch that can't be reached: writes must still work."""
+    dead = ElasticsearchBackend(Elasticsearch("http://localhost:1", request_timeout=1))
+    return signed_in(make_client(test_settings, session, bill_store, dead), make_user)

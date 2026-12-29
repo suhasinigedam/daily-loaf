@@ -18,6 +18,7 @@ from app.config import Settings
 from app.db import get_session
 from app.errors import DomainError, ErrorCode
 from app.models import User
+from app.search.base import SearchBackend
 from app.storage import BillStore
 from app.tokens import read_access_token
 
@@ -56,5 +57,11 @@ def get_bill_store(request: Request) -> BillStore:
     return store
 
 
+def get_search(request: Request) -> SearchBackend:
+    backend: SearchBackend = request.app.state.search
+    return backend
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 BillStoreDep = Annotated[BillStore, Depends(get_bill_store)]
+SearchDep = Annotated[SearchBackend, Depends(get_search)]

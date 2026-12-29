@@ -10,6 +10,7 @@ from app.models import Customer
 from app.models.base import touch
 from app.repositories import customers as repo
 from app.schemas.customers import CustomerIn, CustomerPatch
+from app.search.sync import mark_dirty
 
 
 def get_customer(session: Session, customer_id: int) -> Customer:
@@ -47,6 +48,7 @@ def create(session: Session, data: CustomerIn, username: str) -> Customer:
     touch(customer, username)
     session.add(customer)
     session.flush()
+    mark_dirty(session, "customer", customer.id)
     return customer
 
 
@@ -58,6 +60,7 @@ def update(session: Session, customer_id: int, data: CustomerPatch, username: st
         setattr(customer, field, value)
     touch(customer, username)
     session.flush()
+    mark_dirty(session, "customer", customer.id)
     return customer
 
 
@@ -68,6 +71,7 @@ def set_active(session: Session, customer_id: int, active: bool, username: str) 
     customer.is_active = active
     touch(customer, username)
     session.flush()
+    mark_dirty(session, "customer", customer.id)
     return customer
 
 
@@ -84,4 +88,5 @@ def anonymise(session: Session, customer_id: int, username: str) -> Customer:
     customer.anonymised_at = datetime.now(UTC)
     touch(customer, username)
     session.flush()
+    mark_dirty(session, "customer", customer.id)
     return customer

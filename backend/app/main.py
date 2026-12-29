@@ -6,6 +6,7 @@ from app.api.routes import (
     adjustments,
     auth,
     customers,
+    dashboard,
     health,
     me,
     orders,
@@ -39,4 +40,5 @@ def create_app(settings: Settings | None = None, bill_store: BillStore | None = 
     app.include_router(payments.router, prefix="/api/v1")
     app.include_router(adjustments.router, prefix="/api/v1")
     app.include_router(statements.router, prefix="/api/v1")
+    app.include_router(dashboard.router, prefix="/api/v1")
     return app

@@ -1,0 +1,95 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate class="grid gap-4 md:grid-cols-2">
+  <div>
+    <label for="payment-customer" class="block text-sm font-medium text-gray-700">Customer</label>
+    <select
+      id="payment-customer"
+      formControlName="customerId"
+      (change)="clearError('customer')"
+      [attr.aria-invalid]="!!errors().customer"
+      [attr.aria-describedby]="errors().customer ? 'payment-customer-error' : null"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-base"
+    >
+      <option [ngValue]="null" disabled>Choose a customer</option>
+      @for (c of customers(); track c.id) {
+        <option [ngValue]="c.id">{{ c.name }}{{ c.is_active ? '' : ' (inactive)' }}</option>
+      }
+    </select>
+    @if (errors().customer; as message) {
+      <p id="payment-customer-error" class="mt-1 text-sm text-red-700">{{ message }}</p>
+    }
+  </div>
+
+  <div>
+    <label for="payment-amount" class="block text-sm font-medium text-gray-700">Amount (€)</label>
+    <input
+      id="payment-amount"
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      placeholder="8,50"
+      formControlName="amount"
+      (input)="clearError('amount')"
+      [attr.aria-invalid]="!!errors().amount"
+      [attr.aria-describedby]="errors().amount ? 'payment-amount-error' : null"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-base"
+    />
+    @if (errors().amount; as message) {
+      <p id="payment-amount-error" class="mt-1 text-sm text-red-700">{{ message }}</p>
+    }
+  </div>
+
+  <div>
+    <label for="payment-date" class="block text-sm font-medium text-gray-700">Paid on</label>
+    <input
+      id="payment-date"
+      type="date"
+      formControlName="paidOn"
+      [max]="today"
+      (input)="clearError('date')"
+      [attr.aria-invalid]="!!errors().date"
+      [attr.aria-describedby]="errors().date ? 'payment-date-error' : null"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-base"
+    />
+    @if (errors().date; as message) {
+      <p id="payment-date-error" class="mt-1 text-sm text-red-700">{{ message }}</p>
+    }
+  </div>
+
+  <fieldset>
+    <legend class="text-sm font-medium text-gray-700">Method</legend>
+    <div class="mt-1 grid grid-cols-3 overflow-hidden rounded-md border border-gray-300">
+      @for (m of methods; track m.value) {
+        <label
+          class="flex h-11 cursor-pointer items-center justify-center text-sm has-[:checked]:bg-amber-700 has-[:checked]:font-medium has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-300"
+        >
+          <input type="radio" class="sr-only" formControlName="method" [value]="m.value" />
+          {{ m.label }}
+        </label>
+      }
+    </div>
+  </fieldset>
+
+  <div class="md:col-span-2">
+    <label for="payment-note" class="block text-sm font-medium text-gray-700">Note</label>
+    <input
+      id="payment-note"
+      type="text"
+      maxlength="500"
+      formControlName="note"
+      class="mt-1 h-11 w-full rounded-md border border-gray-300 px-3 text-base"
+    />
+  </div>
+
+  <div class="flex items-center justify-end gap-4 md:col-span-2">
+    @if (formError(); as message) {
+      <p role="alert" class="text-sm text-red-700">{{ message }}</p>
+    }
+    <button
+      type="submit"
+      class="h-11 rounded-md bg-amber-700 px-6 font-medium text-white hover:bg-amber-800 disabled:opacity-50"
+      [disabled]="saving()"
+    >
+      {{ saving() ? 'Saving…' : 'Record payment' }}
+    </button>
+  </div>
+</form>

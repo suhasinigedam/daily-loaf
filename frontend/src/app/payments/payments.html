@@ -1,0 +1,149 @@
+<div class="mx-auto max-w-4xl p-4 md:p-8">
+  <h1 class="text-2xl font-bold text-amber-900">Payments</h1>
+
+  <section class="mt-4 rounded-xl bg-white p-4 shadow" aria-labelledby="record-heading">
+    <h2 id="record-heading" class="mb-3 font-semibold text-gray-900">Record a payment</h2>
+    <app-payment-form
+      [customers]="customers()"
+      [customerId]="customerId()"
+      (saved)="onSaved($event)"
+    />
+  </section>
+
+  <div class="mt-6 flex flex-wrap items-end gap-2">
+    <div>
+      <label for="payments-month" class="block text-sm font-medium text-gray-700">Month</label>
+      <input
+        id="payments-month"
+        type="month"
+        [value]="month()"
+        [max]="thisMonth"
+        (change)="setFilter({ month: $any($event.target).value })"
+        class="mt-1 h-11 rounded-md border border-gray-300 px-3 text-base"
+      />
+    </div>
+    <div>
+      <label for="payments-customer" class="block text-sm font-medium text-gray-700"
+        >Customer</label
+      >
+      <select
+        id="payments-customer"
+        (change)="setFilter({ customer: $any($event.target).value })"
+        class="mt-1 h-11 rounded-md border border-gray-300 bg-white px-3 text-base"
+      >
+        <option value="" [selected]="customerId() === null">All customers</option>
+        @for (c of customers(); track c.id) {
+          <option [value]="c.id" [selected]="c.id === customerId()">{{ c.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (alert(); as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{{ message }}</p>
+  }
+  @if (notice(); as message) {
+    <p role="status" class="mt-4 rounded-md bg-green-50 p-3 text-sm text-green-900">
+      {{ message }}
+    </p>
+  }
+
+  <section class="mt-4" aria-labelledby="list-heading">
+    <h2 id="list-heading" class="font-semibold text-gray-900">
+      Payments in {{ monthName() }}
+      <span class="font-normal text-gray-600">· {{ list().length }} · {{ received() | eur }}</span>
+    </h2>
+    <ul class="mt-2 divide-y divide-gray-100 rounded-xl bg-white shadow">
+      @for (p of list(); track p.id) {
+        <li class="flex items-center justify-between gap-3 p-3">
+          <div class="min-w-0">
+            <p class="font-medium text-gray-900">{{ p.customer_name }}</p>
+            <p class="text-sm text-gray-600">
+              {{ p.paid_on | deDate }} · {{ methodLabel[p.method] }}
+              @if (p.note) {
+                · {{ p.note }}
+              }
+            </p>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="font-semibold text-gray-900">{{ p.amount_cents | eur }}</span>
+            <button
+              type="button"
+              class="h-11 rounded-md px-3 text-sm text-red-700 hover:bg-red-50"
+              [attr.aria-label]="deleteLabel(p)"
+              (click)="pendingDelete.set(p)"
+            >
+              Delete
+            </button>
+          </div>
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <li class="p-3 text-gray-500">No payments in {{ monthName() }}.</li>
+        }
+      }
+    </ul>
+  </section>
+
+  <section class="mt-6" aria-labelledby="balances-heading">
+    <h2 id="balances-heading" class="font-semibold text-gray-900">Monthly balances</h2>
+    @if (statements().length) {
+      @if (hasDrafts()) {
+        <p class="mt-1 text-sm text-gray-600">
+          Draft figures are from when the bills were generated.
+          <a routerLink="/bills" [queryParams]="{ month: month() }" class="text-amber-800 underline"
+            >Generate again on the Bills page</a
+          >
+          to include new payments.
+        </p>
+      }
+      <div class="mt-2 overflow-x-auto rounded-xl bg-white shadow">
+        <table class="w-full text-sm">
+          <thead class="text-left text-gray-600">
+            <tr>
+              <th scope="col" class="p-3 font-medium">Customer</th>
+              <th scope="col" class="p-3 text-right font-medium">Opening</th>
+              <th scope="col" class="p-3 text-right font-medium">Orders</th>
+              <th scope="col" class="p-3 text-right font-medium">Paid</th>
+              <th scope="col" class="p-3 text-right font-medium">Adjustments</th>
+              <th scope="col" class="p-3 text-right font-medium">Closing</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            @for (s of statements(); track s.id) {
+              <tr>
+                <th scope="row" class="p-3 text-left font-medium text-gray-900">
+                  {{ s.customer_name }}
+                  @if (s.status === 'draft') {
+                    <span class="ml-1 rounded bg-yellow-100 px-1.5 text-xs text-yellow-900"
+                      >Draft</span
+                    >
+                  }
+                </th>
+                <td class="p-3 text-right">{{ s.opening_cents | eur }}</td>
+                <td class="p-3 text-right">{{ s.orders_cents | eur }}</td>
+                <td class="p-3 text-right">{{ s.payments_cents | eur }}</td>
+                <td class="p-3 text-right">{{ s.adjustments_cents | eur }}</td>
+                <td class="p-3 text-right font-semibold" [attr.data-closing]="s.customer_id">
+                  {{ s.closing_cents | eur }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!loading()) {
+      <p class="mt-2 text-gray-500">No bills generated for this month yet.</p>
+    }
+  </section>
+</div>
+
+@if (pendingDelete(); as p) {
+  <app-confirm-dialog
+    title="Delete payment?"
+    [message]="'Delete ' + (p.amount_cents | eur) + ' from ' + p.customer_name + '?'"
+    confirmLabel="Delete"
+    (confirmed)="confirmDelete()"
+    (cancelled)="pendingDelete.set(null)"
+  />
+}

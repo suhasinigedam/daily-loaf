@@ -10,7 +10,7 @@ import { Shell } from './shell';
 @Component({ template: '<h1>Page</h1>' })
 class Page {}
 
-const ROUTES = ['', 'orders', 'customers', 'payments', 'bills', 'products', 'login'].map(
+const ROUTES = ['', 'orders', 'customers', 'payments', 'bills', 'products', 'search', 'login'].map(
   (path) => ({ path, component: Page }),
 );
 
@@ -58,7 +58,12 @@ describe('Shell', () => {
     );
     await userEvent.click(within(nav).getByRole('button', { name: 'More' }));
     const sheet = screen.getByRole('dialog', { name: 'More' });
-    expect(labels(within(sheet).getAllByRole('link'))).toEqual(['Payments', 'Bills', 'Products']);
+    expect(labels(within(sheet).getAllByRole('link'))).toEqual([
+      'Search',
+      'Payments',
+      'Bills',
+      'Products',
+    ]);
     expect(within(sheet).getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
@@ -94,6 +99,7 @@ describe('Shell', () => {
       'Dashboard',
       'Orders',
       'Customers',
+      'Search',
       'Payments',
       'Bills',
       'Products',

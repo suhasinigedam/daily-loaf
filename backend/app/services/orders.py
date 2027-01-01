@@ -12,6 +12,7 @@ from app.models import Order, OrderItem
 from app.models.base import touch
 from app.repositories import orders as repo
 from app.schemas.orders import OrderIn
+from app.search.sync import mark_dirty
 from app.services.customers import get_active_customer
 from app.services.period_lock import assert_period_open
 from app.services.rates import rate_for
@@ -84,6 +85,7 @@ def create(session: Session, data: OrderIn, username: str) -> Order:
         order.items.append(line)
     session.add(order)  # the order and its items are saved together, in one transaction
     session.flush()
+    mark_dirty(session, "order", order.id)
     return get_order(session, order.id)
 
 
@@ -120,6 +122,7 @@ def replace(session: Session, order_id: int, data: OrderIn, username: str) -> Or
         order.items.append(line)
 
     session.flush()
+    mark_dirty(session, "order", order.id)
     session.expire(order)  # reload items and customer, so the response shows the saved state
     return get_order(session, order.id)
 
@@ -133,4 +136,5 @@ def change_status(session: Session, order_id: int, target: OrderStatus, username
     order.status = target
     touch(order, username)
     session.flush()
+    mark_dirty(session, "order", order.id)
     return order

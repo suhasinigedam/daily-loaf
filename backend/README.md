@@ -12,6 +12,27 @@ uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --reload
 ```
 
+## Search
+
+`GET /api/v1/search` has two backends with the same answers (the tests in
+`tests/search/test_search_contract.py` run against both):
+
+- **Postgres** (`SEARCH_BACKEND=postgres`, the default): reads the tables with `ILIKE`.
+  Deployed environments use this one: no extra service to run or pay for.
+- **Elasticsearch** (`SEARCH_BACKEND=elasticsearch`, `ELASTICSEARCH_URL=http://localhost:9200`):
+  typo tolerance ("ahsa" finds "Asha"), relevance ranking and highlighting.
+
+Search locally with Elasticsearch:
+
+```bash
+docker compose up -d search          # from the repo root
+uv run python -m app.search.reindex  # copy what is already in the database into the index
+```
+
+After that, every change to a customer or order is indexed right after it is saved.
+If Elasticsearch is down, saving still works (a `search_sync_failed` warning is logged);
+run the reindex command, or `POST /api/v1/search/reindex`, to catch up.
+
 ## Tests
 
 ```bash

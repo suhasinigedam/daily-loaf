@@ -10,8 +10,9 @@ export const PRIMARY: NavItem[] = [
   { label: 'Customers', path: '/customers' },
 ];
 
-/** Behind "More" on a phone. Search joins in FE-11. */
+/** Behind "More" on a phone. */
 export const MORE: NavItem[] = [
+  { label: 'Search', path: '/search' },
   { label: 'Payments', path: '/payments' },
   { label: 'Bills', path: '/bills' },
   { label: 'Products', path: '/products' },

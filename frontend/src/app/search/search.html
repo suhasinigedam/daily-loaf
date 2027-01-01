@@ -1,0 +1,159 @@
+<div class="mx-auto max-w-4xl p-4 md:p-8">
+  <h1 class="text-2xl font-bold text-amber-900">Search</h1>
+
+  <form role="search" class="mt-4" (submit)="$event.preventDefault()">
+    <label for="search-q" class="sr-only">Search customers and orders</label>
+    <input
+      id="search-q"
+      type="search"
+      [formControl]="box"
+      maxlength="200"
+      autocomplete="off"
+      placeholder="Name, phone, notes or product"
+      class="h-11 w-full rounded-md border border-gray-300 px-3 text-base"
+    />
+  </form>
+
+  @for (group of chipGroups(); track group.label) {
+    <div
+      role="group"
+      [attr.aria-label]="group.label"
+      class="mt-3 flex flex-wrap items-center gap-2"
+    >
+      <span class="w-14 text-sm text-gray-600" aria-hidden="true">{{ group.label }}</span>
+      @for (chip of group.chips; track chip.value) {
+        <button
+          type="button"
+          [attr.aria-pressed]="chip.selected"
+          (click)="toggle(chip)"
+          class="touch flex items-center gap-1 rounded-full border px-3 text-sm"
+          [class]="
+            chip.selected
+              ? 'border-amber-800 bg-amber-700 text-white'
+              : 'border-gray-300 bg-white text-gray-800 hover:bg-amber-50'
+          "
+        >
+          {{ chip.label }} <span class="font-semibold">{{ chip.count }}</span>
+        </button>
+      }
+    </div>
+  }
+  @if (hasFilters()) {
+    <button
+      type="button"
+      (click)="clearFilters()"
+      class="touch mt-2 text-sm text-amber-800 underline"
+    >
+      Clear filters
+    </button>
+  }
+
+  @if (state().error; as message) {
+    <p role="alert" class="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-800">{{ message }}</p>
+  }
+
+  @if (result(); as r) {
+    <p class="mt-4 text-sm text-gray-600" aria-live="polite">
+      @if (r.total > r.hits.length) {
+        Showing {{ r.hits.length }} of {{ r.total }} matches. Add a word or a filter to narrow it
+        down.
+      } @else if (r.total > 0) {
+        {{ r.total }} {{ r.total === 1 ? 'match' : 'matches' }}
+      }
+      @if (state().loading) {
+        · Searching…
+      }
+    </p>
+
+    @if (r.product_totals.length) {
+      <section class="mt-4 rounded-xl bg-white p-4 shadow" aria-labelledby="totals-heading">
+        <h2 id="totals-heading" class="font-semibold text-gray-900">Product totals</h2>
+        <p class="text-xs text-gray-500">All matching orders, cancelled ones included.</p>
+        <table class="mt-2 w-full text-left">
+          <thead>
+            <tr class="text-sm text-gray-600">
+              <th scope="col" class="py-1 font-medium">Product</th>
+              <th scope="col" class="py-1 text-right font-medium">Quantity</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            @for (t of r.product_totals; track t.product_code) {
+              <tr>
+                <td class="py-2 text-gray-900">{{ t.product_name }}</td>
+                <td class="py-2 text-right font-bold text-gray-900">{{ t.quantity }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    <ul class="mt-4 space-y-2" aria-label="Results">
+      @for (hit of r.hits; track hit.kind + hit.id) {
+        <li>
+          @if (hit.kind === 'order') {
+            <a
+              [routerLink]="['/orders', hit.id]"
+              class="block rounded-xl bg-white p-4 shadow hover:bg-amber-50"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-medium text-gray-900">{{ hit.title }}</span>
+                @if (hit.status) {
+                  <span class="rounded-full px-2 py-0.5 text-xs" [class]="statusClass[hit.status]">
+                    {{ statusLabel[hit.status] }}
+                  </span>
+                }
+              </div>
+              <p class="text-sm text-gray-600">
+                @if (hit.delivery_date) {
+                  {{ hit.delivery_date | deDate }} ·
+                }
+                {{ hit.subtitle }}
+                @if (hit.total_cents !== null) {
+                  · {{ hit.total_cents | eur }}
+                }
+              </p>
+              @if (hit.highlight) {
+                <!-- Escaped by the API; Angular's sanitizer runs on it as well. -->
+                <p
+                  class="mt-1 text-sm text-gray-700 [&_em]:bg-yellow-100 [&_em]:font-semibold [&_em]:not-italic"
+                  [innerHTML]="hit.highlight"
+                ></p>
+              }
+            </a>
+          } @else {
+            <!-- No customer page yet: a customer leads to their orders. -->
+            <a
+              routerLink="/search"
+              [queryParams]="{ q: hit.title, kind: 'order' }"
+              class="block rounded-xl bg-white p-4 shadow hover:bg-amber-50"
+            >
+              <span class="font-medium text-gray-900">{{ hit.title }}</span>
+              <span class="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
+                >Customer</span
+              >
+              @if (hit.subtitle) {
+                <p class="text-sm text-gray-600">{{ hit.subtitle }}</p>
+              }
+              @if (hit.highlight) {
+                <p
+                  class="mt-1 text-sm text-gray-700 [&_em]:bg-yellow-100 [&_em]:font-semibold [&_em]:not-italic"
+                  [innerHTML]="hit.highlight"
+                ></p>
+              }
+              <p class="mt-1 text-sm text-amber-800">See their orders</p>
+            </a>
+          }
+        </li>
+      } @empty {
+        @if (!state().loading) {
+          <li class="rounded-xl bg-white p-4 text-gray-600 shadow">
+            No matches. Try fewer words or remove a filter.
+          </li>
+        }
+      }
+    </ul>
+  } @else {
+    <p class="mt-4 text-gray-500">Searching…</p>
+  }
+</div>
